@@ -29,7 +29,10 @@ let overlayMaps = {
     "Batas Kabupaten": kabupatenLayer,
     "Batas Kecamatan": kecamatanLayer
 };
-L.control.layers(baseMaps, overlayMaps, { collapsed: false, position: 'topright' }).addTo(map);
+L.control.layers(baseMaps, overlayMaps, {
+    collapsed: true,  // Ini kuncinya: true berarti tertutup rapi jadi tombol ikon, terbuka saat disentuh/kursor mendekat
+    position: 'topright'
+}).addTo(map);
 
 // 2. Fetch Data Batas Wilayah & Utama
 fetch("data/batas_kabupaten.json")
