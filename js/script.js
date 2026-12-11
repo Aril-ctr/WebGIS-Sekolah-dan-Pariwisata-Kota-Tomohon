@@ -9,8 +9,8 @@ const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
     crossOrigin: true
 });
-const cartoLight = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
+const esriStreet = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+    attribution: "Tiles &copy; Esri",
     crossOrigin: true
 });
 const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
@@ -26,7 +26,7 @@ osm.addTo(map);
 
 const baseMaps = {
     "Street (OSM)": osm,
-    "Carto Light": cartoLight,
+    "Esri Street": esriStreet,
     "Satellite (Esri)": satellite,
     "Terrain": terrain
 };
@@ -83,7 +83,7 @@ function setTileStatus(text, show = true) {
 let tileFailCount = 0;
 let switchedFallback = false;
 
-[osm, cartoLight, satellite, terrain].forEach(layer => {
+[osm, esriStreet, satellite, terrain].forEach(layer => {
     layer.on("tileloadstart", () => {
         setTileStatus("Memuat peta...", true);
     });
@@ -98,7 +98,7 @@ let switchedFallback = false;
             switchedFallback = true;
             if (map.hasLayer(osm)) {
                 map.removeLayer(osm);
-                cartoLight.addTo(map);
+                esriStreet.addTo(map);
             } else if (!map.hasLayer(satellite)) {
                 satellite.addTo(map);
             }
