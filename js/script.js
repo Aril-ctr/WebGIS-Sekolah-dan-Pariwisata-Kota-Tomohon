@@ -403,7 +403,7 @@ document.getElementById("btn-reset-zoom").addEventListener("click", () => {
 
 document.getElementById("toggle-sidebar-btn").addEventListener("click", () => {
     document.getElementById("sidebar").classList.toggle("collapsed");
-    setTimeout(() => map.invalidateSize(), 260);
+    setTimeout(() => map.invalidateSize(), 300);
 });
 
 const darkBtn = document.getElementById("dark-mode-btn");
