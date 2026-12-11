@@ -6,16 +6,30 @@ const map = L.map("map", { zoomControl: false }).setView([1.26521, 124.93668], 1
 L.control.zoom({ position: "bottomright" }).addTo(map);
 
 const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: "&copy; OpenStreetMap contributors"
+    attribution: "&copy; OpenStreetMap contributors",
+    crossOrigin: true
 });
 const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-    attribution: "Tiles &copy; Esri"
+    attribution: "Tiles &copy; Esri",
+    crossOrigin: true
 });
 const terrain = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
-    attribution: "&copy; OpenTopoMap"
+    attribution: "&copy; OpenTopoMap",
+    crossOrigin: true
 });
 
 osm.addTo(map);
+
+[osm, satellite, terrain].forEach(layer => {
+    layer.on("tileerror", () => {
+        if (layer !== osm && !map.hasLayer(osm)) {
+            osm.addTo(map);
+        }
+    });
+});
+
+window.addEventListener("load", () => setTimeout(() => map.invalidateSize(), 200));
+window.addEventListener("resize", () => setTimeout(() => map.invalidateSize(), 200));
 
 const baseMaps = {
     "Street (OSM)": osm,
@@ -102,6 +116,7 @@ fetch("data/Data_Sekolah_Pariwisata.json")
         } else if (markersCluster.getLayers().length > 0) {
             map.fitBounds(markersCluster.getBounds(), { padding: [30, 30] });
         }
+        setTimeout(() => map.invalidateSize(), 150);
     })
     .catch(err => console.error(err));
 
@@ -311,8 +326,11 @@ map.on("locationfound", e => {
     }
 });
 
-map.on("locationerror", () => {
-    alert("Lokasi tidak dapat dideteksi. Pastikan izin lokasi browser aktif.");
+map.on("locationerror", err => {
+    const msg = err && err.code === 1
+        ? "Izin lokasi ditolak di browser. Aktifkan izin Lokasi untuk situs ini di pengaturan browser HP."
+        : "Lokasi tidak dapat dideteksi. Pastikan GPS/Lokasi HP aktif lalu coba lagi.";
+    alert(msg);
 });
 
 document.getElementById("btn-reset-zoom").addEventListener("click", () => {
