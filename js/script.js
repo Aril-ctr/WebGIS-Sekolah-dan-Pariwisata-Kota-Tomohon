@@ -9,6 +9,10 @@ const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
     crossOrigin: true
 });
+const cartoLight = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    attribution: "&copy; OpenStreetMap &copy; CARTO",
+    crossOrigin: true
+});
 const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
     attribution: "Tiles &copy; Esri",
     crossOrigin: true
@@ -20,22 +24,29 @@ const terrain = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", 
 
 osm.addTo(map);
 
-[osm, satellite, terrain].forEach(layer => {
+const baseMaps = {
+    "Street (OSM)": osm,
+    "Carto Light": cartoLight,
+    "Satellite (Esri)": satellite,
+    "Terrain": terrain
+};
+
+let tileFailCount = 0;
+let switchedFallback = false;
+
+[osm, cartoLight, satellite, terrain].forEach(layer => {
     layer.on("tileerror", () => {
-        if (layer !== osm && !map.hasLayer(osm)) {
-            osm.addTo(map);
+        tileFailCount++;
+        if (!switchedFallback && tileFailCount >= 4 && !map.hasLayer(cartoLight)) {
+            switchedFallback = true;
+            map.removeLayer(osm);
+            cartoLight.addTo(map);
         }
     });
 });
 
 window.addEventListener("load", () => setTimeout(() => map.invalidateSize(), 200));
 window.addEventListener("resize", () => setTimeout(() => map.invalidateSize(), 200));
-
-const baseMaps = {
-    "Street (OSM)": osm,
-    "Satellite (Esri)": satellite,
-    "Terrain": terrain
-};
 
 let globalData = null;
 let markersCluster = L.markerClusterGroup({
@@ -337,7 +348,12 @@ map.on("locationfound", e => {
 });
 
 map.on("locationerror", err => {
-    const detail = err && err.message ? ` (${err.message})` : "";
+    const rawMsg = err && err.message ? err.message : "";
+    const detail = rawMsg ? ` (${rawMsg})` : "";
+    if (rawMsg.includes("UserHandle")) {
+        alert("Deteksi lokasi diblokir karena browser berjalan di mode Dual Apps / profil ganda Android. Buka halaman ini di browser utama HP.");
+        return;
+    }
     if (err && err.code === 1) {
         alert("Izin lokasi ditolak. Cek izin Lokasi aplikasi browser di Pengaturan HP." + detail);
     } else if (err && err.code === 3) {
