@@ -31,23 +31,6 @@ const baseMaps = {
     "Terrain": terrain
 };
 
-let tileFailCount = 0;
-let switchedFallback = false;
-
-[osm, cartoLight, satellite, terrain].forEach(layer => {
-    layer.on("tileerror", () => {
-        tileFailCount++;
-        if (!switchedFallback && tileFailCount >= 4 && !map.hasLayer(cartoLight)) {
-            switchedFallback = true;
-            map.removeLayer(osm);
-            cartoLight.addTo(map);
-        }
-    });
-});
-
-window.addEventListener("load", () => setTimeout(() => map.invalidateSize(), 200));
-window.addEventListener("resize", () => setTimeout(() => map.invalidateSize(), 200));
-
 let globalData = null;
 let markersCluster = L.markerClusterGroup({
     showCoverageOnHover: false,
@@ -79,6 +62,55 @@ L.control.layers(baseMaps, overlayMaps, {
     collapsed: true,
     position: "topright"
 }).addTo(map);
+
+const mapStatusEl = L.control({ position: "bottomleft" });
+mapStatusEl.onAdd = function () {
+    const div = L.DomUtil.create("div", "map-tile-status");
+    div.style.cssText =
+        "background:rgba(15,15,17,0.85);color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;display:none;";
+    div.textContent = "Memuat tile peta...";
+    return div;
+};
+mapStatusEl.addTo(map);
+
+function setTileStatus(text, show = true) {
+    const el = document.querySelector(".map-tile-status");
+    if (!el) return;
+    el.textContent = text;
+    el.style.display = show ? "block" : "none";
+}
+
+let tileFailCount = 0;
+let switchedFallback = false;
+
+[osm, cartoLight, satellite, terrain].forEach(layer => {
+    layer.on("tileloadstart", () => {
+        setTileStatus("Memuat peta...", true);
+    });
+    layer.on("load", () => {
+        tileFailCount = 0;
+        setTileStatus("", false);
+    });
+    layer.on("tileerror", () => {
+        tileFailCount++;
+        setTileStatus("Tile terblokir/lemot di jaringan HP. Mencoba basemap alternatif...", true);
+        if (!switchedFallback && tileFailCount >= 4) {
+            switchedFallback = true;
+            if (map.hasLayer(osm)) {
+                map.removeLayer(osm);
+                cartoLight.addTo(map);
+            } else if (!map.hasLayer(satellite)) {
+                satellite.addTo(map);
+            }
+        }
+    });
+});
+
+window.addEventListener("load", () => setTimeout(() => map.invalidateSize(), 200));
+window.addEventListener("resize", () => setTimeout(() => map.invalidateSize(), 200));
+[100, 400, 1000, 2000].forEach(ms => {
+    setTimeout(() => map.invalidateSize(), ms);
+});
 
 fetch("data/batas_kabupaten.json")
     .then(res => res.json())
