@@ -590,8 +590,18 @@ body.scrollable-page {
 
 @media (max-width: 820px) {
     body:not(.scrollable-page) {
-        overflow: auto;
+        overflow-y: auto;
         height: auto;
+    }
+
+    .topbar {
+        padding: 10px 14px;
+        position: sticky;
+        top: 0;
+    }
+
+    .brand h1 {
+        font-size: 0.92rem;
     }
 
     .brand p,
@@ -604,20 +614,37 @@ body.scrollable-page {
         height: auto;
     }
 
+    /* Peta tampil pertama kali di layar HP */
     #map-stage {
-        height: 55vh;
-        min-height: 330px;
+        order: 1;
+        width: 100%;
+        height: 58vh;
+        min-height: 360px;
     }
 
+    /* Panel statistik & filter berada rapi di bawah peta */
     .sidebar {
+        order: 2;
         width: 100%;
         border-right: none;
-        border-top: 2px solid var(--orange);
+        border-top: 3px solid var(--orange);
+        padding: 12px;
         overflow: visible;
+    }
+
+    .sidebar.collapsed {
+        display: none;
+    }
+
+    .metric-cell {
+        padding: 11px;
+    }
+
+    .metric-value {
+        font-size: 1.45rem;
     }
 
     .menu-two-col {
         grid-template-columns: 1fr;
     }
-
 }
