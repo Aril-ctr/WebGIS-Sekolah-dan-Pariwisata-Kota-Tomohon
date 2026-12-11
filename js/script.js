@@ -299,7 +299,17 @@ document.getElementById("buffer-radius").addEventListener("change", e => {
 });
 
 document.getElementById("btn-lokasi-saya").addEventListener("click", () => {
-    map.locate({ setView: true, maxZoom: 15 });
+    if (!navigator.geolocation) {
+        alert("Browser ini tidak mendukung fitur geolokasi.");
+        return;
+    }
+    map.locate({
+        setView: true,
+        maxZoom: 15,
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 10000
+    });
 });
 
 map.on("locationfound", e => {
@@ -327,10 +337,14 @@ map.on("locationfound", e => {
 });
 
 map.on("locationerror", err => {
-    const msg = err && err.code === 1
-        ? "Izin lokasi ditolak di browser. Aktifkan izin Lokasi untuk situs ini di pengaturan browser HP."
-        : "Lokasi tidak dapat dideteksi. Pastikan GPS/Lokasi HP aktif lalu coba lagi.";
-    alert(msg);
+    const detail = err && err.message ? ` (${err.message})` : "";
+    if (err && err.code === 1) {
+        alert("Izin lokasi ditolak. Cek izin Lokasi aplikasi browser di Pengaturan HP." + detail);
+    } else if (err && err.code === 3) {
+        alert("Waktu deteksi lokasi habis. Coba keluar ruangan atau tekan lagi." + detail);
+    } else {
+        alert("Lokasi tidak dapat dideteksi. Pastikan GPS HP dan izin lokasi browser aktif." + detail);
+    }
 });
 
 document.getElementById("btn-reset-zoom").addEventListener("click", () => {
