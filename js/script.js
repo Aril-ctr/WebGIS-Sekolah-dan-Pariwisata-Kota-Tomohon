@@ -1,0 +1,349 @@
+if (localStorage.getItem("webgis-theme") === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+}
+
+const map = L.map("map", { zoomControl: false }).setView([1.26521, 124.93668], 12);
+L.control.zoom({ position: "bottomright" }).addTo(map);
+
+const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors"
+});
+const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    attribution: "Tiles &copy; Esri"
+});
+const terrain = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenTopoMap"
+});
+
+osm.addTo(map);
+
+const baseMaps = {
+    "Street (OSM)": osm,
+    "Satellite (Esri)": satellite,
+    "Terrain": terrain
+};
+
+let globalData = null;
+let markersCluster = L.markerClusterGroup({
+    showCoverageOnHover: false,
+    maxClusterRadius: 45
+});
+
+let kabupatenLayer = L.geoJSON(null, {
+    style: { color: "#f97316", weight: 2.5, fillOpacity: 0.03 }
+});
+
+let kecamatanLayer = L.geoJSON(null, {
+    style: { color: "#18181b", weight: 1.5, dashArray: "4,4", fillOpacity: 0 }
+});
+
+let bufferLayer = L.layerGroup().addTo(map);
+let userMarker = null;
+let myChart = null;
+const markerLayers = [];
+
+map.addLayer(markersCluster);
+
+const overlayMaps = {
+    "Objek (Sekolah & Pariwisata)": markersCluster,
+    "Batas Kabupaten/Kota": kabupatenLayer,
+    "Batas Kecamatan": kecamatanLayer
+};
+
+L.control.layers(baseMaps, overlayMaps, {
+    collapsed: true,
+    position: "topright"
+}).addTo(map);
+
+fetch("data/batas_kabupaten.json")
+    .then(res => res.json())
+    .then(data => kabupatenLayer.addData(data))
+    .catch(() => console.log("Batas kabupaten belum dimuat"));
+
+fetch("data/batas_kecamatan.json")
+    .then(res => res.json())
+    .then(data => {
+        kecamatanLayer.addData(data);
+        const setKec = new Set();
+        data.features.forEach(f => {
+            const kec = f.properties?.KECAMATAN || f.properties?.Kecamatan;
+            if (kec) setKec.add(kec);
+        });
+        const selectKec = document.getElementById("kecamatan-filter");
+        Array.from(setKec).sort().forEach(kec => {
+            const opt = document.createElement("option");
+            opt.value = kec;
+            opt.textContent = kec;
+            selectKec.appendChild(opt);
+        });
+        if (globalData) updateMetrics(globalData);
+    })
+    .catch(() => console.log("Batas kecamatan belum dimuat"));
+
+fetch("data/Data_Sekolah_Pariwisata.json")
+    .then(res => {
+        if (!res.ok) throw new Error("Gagal memuat Data_Sekolah_Pariwisata.json");
+        return res.json();
+    })
+    .then(data => {
+        globalData = data;
+        renderMarkers(data);
+        updateMetrics(data);
+        initChart(data);
+
+        const params = new URLSearchParams(window.location.search);
+        const fokusNama = (params.get("fokus") || "").toLowerCase();
+        const matched = fokusNama
+            ? markerLayers.find(item => item.nama.toLowerCase() === fokusNama)
+            : null;
+
+        if (matched) {
+            markersCluster.zoomToShowLayer(matched.layer, () => matched.layer.openPopup());
+        } else if (markersCluster.getLayers().length > 0) {
+            map.fitBounds(markersCluster.getBounds(), { padding: [30, 30] });
+        }
+    })
+    .catch(err => console.error(err));
+
+function renderMarkers(data, keyword = "", catFilter = "All", kecFilter = "All") {
+    markersCluster.clearLayers();
+    markerLayers.length = 0;
+
+    const filtered = data.features.filter(f => {
+        const p = f.properties || {};
+        const nama = (p.NAMA_OBJ || p.Nama_Objek || "").toLowerCase();
+        const kat = (p.KATEGORI || p.Kategori || "");
+        const kec = (p.KECAMATAN || p.Kecamatan || "");
+
+        const okSearch = nama.includes(keyword.toLowerCase());
+        const okCat = catFilter === "All" || kat.toLowerCase() === catFilter.toLowerCase();
+        const okKec = kecFilter === "All" || kec.toLowerCase() === kecFilter.toLowerCase();
+        return okSearch && okCat && okKec;
+    });
+
+    const layer = L.geoJSON({ type: "FeatureCollection", features: filtered }, {
+        pointToLayer: (feature, latlng) => {
+            const kat = (feature.properties?.KATEGORI || feature.properties?.Kategori || "").toLowerCase();
+            const isSchool = kat.includes("sekolah");
+            return L.circleMarker(latlng, {
+                radius: 7.5,
+                fillColor: isSchool ? "#ffffff" : "#f97316",
+                color: "#0f0f11",
+                weight: 2.2,
+                opacity: 1,
+                fillOpacity: 0.95
+            });
+        },
+        onEachFeature: (feature, lyr) => {
+            const p = feature.properties || {};
+            const nama = p.NAMA_OBJ || "Tanpa Nama";
+            const kat = p.KATEGORI || "-";
+            const sub = p.SUB_KAT || "-";
+            const alamat = p.ALAMAT || "-";
+            const desa = p.DESA_KEL || "-";
+            const kec = p.KECAMATAN || "-";
+            const kab = p.KABUPATEN || "-";
+
+            markerLayers.push({ nama, layer: lyr });
+
+            lyr.bindPopup(`
+                <div style="min-width:210px;line-height:1.45;font-family:'Plus Jakarta Sans',sans-serif;">
+                    <div style="display:inline-block;background:#f97316;color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;margin-bottom:6px;">
+                        ${kat}
+                    </div>
+                    <div style="font-weight:800;font-size:14px;color:#0f0f11;margin-bottom:6px;">${nama}</div>
+                    <div style="font-size:12px;color:#3f3f46;">
+                        <div><b>Subkategori:</b> ${sub}</div>
+                        <div><b>Alamat:</b> ${alamat}</div>
+                        <div><b>Desa/Kel.:</b> ${desa}</div>
+                        <div><b>Kecamatan:</b> ${kec}</div>
+                        <div><b>Kab./Kota:</b> ${kab}</div>
+                    </div>
+                </div>
+            `);
+        }
+    });
+
+    markersCluster.addLayer(layer);
+}
+
+function updateMetrics(data) {
+    let total = 0;
+    let sekolah = 0;
+    let pariwisata = 0;
+    const hitungKec = {};
+
+    data.features.forEach(f => {
+        const p = f.properties || {};
+        const kat = (p.KATEGORI || p.Kategori || "").toLowerCase();
+        const kec = p.KECAMATAN || p.Kecamatan;
+
+        total++;
+        if (kat.includes("sekolah")) sekolah++;
+        if (kat.includes("pariwisata") || kat.includes("wisata")) pariwisata++;
+
+        if (kec) {
+            hitungKec[kec] = (hitungKec[kec] || 0) + 1;
+        }
+    });
+
+    const propSekolah = total > 0 ? Math.round((sekolah / total) * 100) : 0;
+    const propPariwisata = total > 0 ? Math.round((pariwisata / total) * 100) : 0;
+
+    const dropdownKecCount = Math.max(0, document.getElementById("kecamatan-filter").options.length - 1);
+    const jmlKec = Math.max(Object.keys(hitungKec).length, dropdownKecCount);
+
+    let terpadatNama = "-";
+    let terpadatJumlah = 0;
+    Object.entries(hitungKec).forEach(([namaKec, jml]) => {
+        if (jml > terpadatJumlah) {
+            terpadatJumlah = jml;
+            terpadatNama = namaKec;
+        }
+    });
+
+    document.getElementById("m-total").textContent = total;
+    document.getElementById("m-sekolah").textContent = sekolah;
+    document.getElementById("m-pariwisata").textContent = pariwisata;
+    document.getElementById("m-prop-sekolah").textContent = `Proporsi ${propSekolah}%`;
+    document.getElementById("m-prop-pariwisata").textContent = `Proporsi ${propPariwisata}%`;
+    document.getElementById("m-kecamatan").textContent = jmlKec;
+    document.getElementById("m-terpadat").textContent =
+        terpadatJumlah > 0 ? `Terpadat: ${terpadatNama} (${terpadatJumlah} objek)` : "Terpadat: -";
+}
+
+function initChart(data) {
+    let sekolah = 0;
+    let pariwisata = 0;
+    data.features.forEach(f => {
+        const kat = (f.properties?.KATEGORI || f.properties?.Kategori || "").toLowerCase();
+        if (kat.includes("sekolah")) sekolah++;
+        if (kat.includes("pariwisata") || kat.includes("wisata")) pariwisata++;
+    });
+
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const tickColor = isDark ? "#e4e4e7" : "#3f3f46";
+
+    const ctx = document.getElementById("statChart").getContext("2d");
+    if (myChart) myChart.destroy();
+
+    myChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+            labels: ["Sekolah", "Pariwisata"],
+            datasets: [{
+                data: [sekolah, pariwisata],
+                backgroundColor: ["#ffffff", "#f97316"],
+                borderColor: ["#0f0f11", "#0f0f11"],
+                borderWidth: 2,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: tickColor, font: { weight: "600" } } },
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0, color: tickColor },
+                    grid: { color: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)" }
+                }
+            }
+        }
+    });
+}
+
+function applyFilters() {
+    if (!globalData) return;
+    const q = document.getElementById("search-input").value;
+    const cat = document.getElementById("category-filter").value;
+    const kec = document.getElementById("kecamatan-filter").value;
+    renderMarkers(globalData, q, cat, kec);
+}
+
+document.getElementById("search-input").addEventListener("input", applyFilters);
+document.getElementById("category-filter").addEventListener("change", applyFilters);
+document.getElementById("kecamatan-filter").addEventListener("change", applyFilters);
+
+document.getElementById("buffer-radius").addEventListener("change", e => {
+    const radius = parseInt(e.target.value, 10);
+    bufferLayer.clearLayers();
+    if (radius > 0 && userMarker) {
+        const circle = L.circle(userMarker.getLatLng(), {
+            radius,
+            color: "#f97316",
+            weight: 2,
+            fillColor: "#f97316",
+            fillOpacity: 0.16
+        });
+        bufferLayer.addLayer(circle);
+        map.fitBounds(circle.getBounds());
+    }
+});
+
+document.getElementById("btn-lokasi-saya").addEventListener("click", () => {
+    map.locate({ setView: true, maxZoom: 15 });
+});
+
+map.on("locationfound", e => {
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.circleMarker(e.latlng, {
+        radius: 8,
+        fillColor: "#f97316",
+        color: "#0f0f11",
+        weight: 2.5,
+        fillOpacity: 1
+    }).addTo(map).bindPopup("Lokasi Anda Saat Ini").openPopup();
+
+    const radius = parseInt(document.getElementById("buffer-radius").value, 10);
+    if (radius > 0) {
+        bufferLayer.clearLayers();
+        const circle = L.circle(e.latlng, {
+            radius,
+            color: "#f97316",
+            weight: 2,
+            fillColor: "#f97316",
+            fillOpacity: 0.16
+        });
+        bufferLayer.addLayer(circle);
+    }
+});
+
+map.on("locationerror", () => {
+    alert("Lokasi tidak dapat dideteksi. Pastikan izin lokasi browser aktif.");
+});
+
+document.getElementById("btn-reset-zoom").addEventListener("click", () => {
+    if (markersCluster.getLayers().length > 0) {
+        map.fitBounds(markersCluster.getBounds(), { padding: [30, 30] });
+    }
+});
+
+document.getElementById("toggle-sidebar-btn").addEventListener("click", () => {
+    document.getElementById("sidebar").classList.toggle("collapsed");
+    setTimeout(() => map.invalidateSize(), 260);
+});
+
+const darkBtn = document.getElementById("dark-mode-btn");
+function syncMapThemeIcon() {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    darkBtn.innerHTML = isDark
+        ? '<i class="fa-solid fa-sun"></i> <span>Light</span>'
+        : '<i class="fa-solid fa-moon"></i> <span>Dark</span>';
+}
+syncMapThemeIcon();
+
+darkBtn.addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    if (isDark) {
+        document.documentElement.removeAttribute("data-theme");
+        localStorage.setItem("webgis-theme", "light");
+    } else {
+        document.documentElement.setAttribute("data-theme", "dark");
+        localStorage.setItem("webgis-theme", "dark");
+    }
+    syncMapThemeIcon();
+    if (globalData) initChart(globalData);
+});
