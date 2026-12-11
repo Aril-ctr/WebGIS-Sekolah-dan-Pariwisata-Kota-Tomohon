@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Main Menu — WebGIS Sekolah & Pariwisata Kota Tomohon</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="scrollable-page">
+
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-badge"><i class="fa-solid fa-compass"></i></div>
+            <div>
+                <h1>WebGIS Sekolah &amp; Pariwisata</h1>
+                <p>Kota Tomohon • WGS 1984 / EPSG:4326</p>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <button id="dark-mode-btn" class="btn-ghost" title="Ganti Mode"><i class="fa-solid fa-moon"></i> <span>Dark</span></button>
+        </div>
+    </header>
+
+    <main class="menu-shell">
+        <section class="card menu-hero">
+            <div>
+                <h2>Main Menu Pemetaan Sekolah &amp; Pariwisata Kota Tomohon</h2>
+                <p>Ringkasan data spasial, statistik kategori, peringkat sebaran kecamatan, dan daftar lengkap objek. Klik tombol untuk langsung membuka halaman peta interaktif.</p>
+            </div>
+            <a href="peta.html" class="btn-open-map"><i class="fa-solid fa-map-location-dot"></i> Buka Peta Interaktif</a>
+        </section>
+
+        <!-- Metrik 2x2 -->
+        <section class="card metric-card">
+            <div class="metric-grid">
+                <div class="metric-cell">
+                    <div id="m-total" class="metric-value">0</div>
+                    <div class="metric-title">Total Objek Terpetakan</div>
+                    <div class="metric-sub">WGS 1984 • EPSG:4326</div>
+                </div>
+                <div class="metric-cell">
+                    <div id="m-sekolah" class="metric-value">0</div>
+                    <div class="metric-title"><span class="dot-sm white-ring"></span> Fasilitas Sekolah</div>
+                    <div id="m-prop-sekolah" class="metric-sub">Proporsi 0%</div>
+                </div>
+                <div class="metric-cell">
+                    <div id="m-pariwisata" class="metric-value orange-text">0</div>
+                    <div class="metric-title"><span class="dot-sm orange-dot"></span> Destinasi Pariwisata</div>
+                    <div id="m-prop-pariwisata" class="metric-sub">Proporsi 0%</div>
+                </div>
+                <div class="metric-cell">
+                    <div id="m-kecamatan" class="metric-value">0</div>
+                    <div class="metric-title">Wilayah Kecamatan</div>
+                    <div id="m-terpadat" class="metric-sub">Terpadat: -</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grafik & Peringkat Kecamatan -->
+        <div class="menu-two-col">
+            <section class="card">
+                <h3 class="card-heading"><i class="fa-solid fa-chart-simple"></i> Perbandingan Kategori</h3>
+                <div class="chart-wrap">
+                    <canvas id="statChart"></canvas>
+                </div>
+                <div id="data-completeness" class="meta-summary">Memuat informasi atribut...</div>
+            </section>
+
+            <section class="card">
+                <h3 class="card-heading"><i class="fa-solid fa-database"></i> Kelengkapan Data &amp; Sebaran</h3>
+                <div id="kecamatan-ranking" class="rank-list"></div>
+            </section>
+        </div>
+
+        <!-- Daftar Lengkap Data -->
+        <section class="card">
+            <div class="table-toolbar">
+                <h3 class="card-heading" style="margin-bottom:0;"><i class="fa-solid fa-table"></i> Informasi Lengkap Data (<span id="menu-count">0</span>)</h3>
+                <div class="filter-bar">
+                    <input type="text" id="menu-search" placeholder="Cari nama atau kecamatan...">
+                    <select id="menu-cat">
+                        <option value="All">Semua Kategori</option>
+                        <option value="Sekolah">Sekolah</option>
+                        <option value="Pariwisata">Pariwisata</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Nama Objek</th>
+                            <th>Kategori</th>
+                            <th>Subkategori</th>
+                            <th>Kecamatan</th>
+                            <th>Desa/Kel.</th>
+                            <th>Alamat</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="menu-data-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Metadata & Tim -->
+        <section class="card">
+            <h3 class="card-heading"><i class="fa-solid fa-circle-info"></i> Metadata &amp; Tim Pengembang</h3>
+            <div class="info-compact">
+                <div><strong>Dataset:</strong> Data_Sekolah_Pariwisata.json, batas_kabupaten.json, batas_kecamatan.json</div>
+                <div><strong>Standar:</strong> GeoJSON (RFC 7946), WGS 1984 / EPSG:4326</div>
+                <div><strong>Tim:</strong> Kelompok 1 SIG — Aril Jdungguti, Abdi Santo Laia, Desri Natalis Lasa, Dwi Putri N. Sitanggang, Desriani Dachi, Charisma Rambing</div>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/menu.js"></script>
+</body>
+</html>
